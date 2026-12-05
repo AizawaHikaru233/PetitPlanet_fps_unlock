@@ -228,7 +228,7 @@ namespace PetitPlanetFPSUnlocker.Service
 
         private string BuildCommandLine()
         {
-            string commandLine = $"{_config.GamePath} ";
+            string commandLine = $"\"{_config.GamePath}\" ";
 
             // -screen-width/-screen-height 本作不认（实测），分辨率由 GameDisplayService 改窗口实现；
             // 这两个参数保留只为兼容其它 Unity 构建
