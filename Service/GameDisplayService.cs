@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -107,6 +109,9 @@ namespace PetitPlanetFPSUnlocker.Service
                         var fullscreenValue = FindValue(key, null, LocalDataFullscreenRegex);
                         if (fullscreenValue != null)
                             _saved.Add(new SavedValue(fullscreenValue, key.GetValueKind(fullscreenValue), key.GetValue(fullscreenValue)!));
+
+                        // 备份完成后立刻置位，确保后续任意写入失败或抛异常时 RestoreLocked() 能真正回滚
+                        _hasPendingRestore = true;
                     }
 
                     // width/height 为 0 表示只切窗口化、不改分辨率（保留游戏自己的尺寸）
@@ -129,7 +134,6 @@ namespace PetitPlanetFPSUnlocker.Service
                         return false;
                     }
 
-                    _hasPendingRestore = true;
                     return true;
                 }
                 catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or System.IO.IOException) {
@@ -181,7 +185,7 @@ namespace PetitPlanetFPSUnlocker.Service
 
         private string? _savedSubKey;
 
-        // ---------- JSON：把 SaveDataItems 里 key 403 置 1（窗口化） ----------
+        // ---------- JSON：把 SaveDataItems 里 key 403 置 1（窗口化）；缺失时临时追加 ----------
 
         private bool PatchLocalDataWindowedFlag(RegistryKey key, string valueName, out string error)
         {
@@ -191,21 +195,95 @@ namespace PetitPlanetFPSUnlocker.Service
                 return false;
             }
 
-            var text = Encoding.UTF8.GetString(raw);
-            var pattern = new Regex($@"(""key"":\s*{LocalDataWindowedKey},\s*""value"":\s*)(\d+)");
-            if (!pattern.IsMatch(text)) {
+            if (!TryPatchLocalDataWindowedFlag(raw, out var patched, out var changed, out error))
+                return false;
+
+            if (!changed)
+                return true; // 已经是窗口化
+
+            key.SetValue(valueName, patched, RegistryValueKind.Binary);
+            return true;
+        }
+
+        internal static bool TryPatchLocalDataWindowedFlag(byte[] raw, out byte[] patched, out bool changed, out string error)
+        {
+            patched = raw;
+            changed = false;
+            error = string.Empty;
+
+            // Unity PlayerPrefs 把字符串写成带末尾 '\0' 的 REG_BINARY；解析前剥离，写回时原样保留
+            var contentLength = raw.Length;
+            while (contentLength > 0 && raw[contentLength - 1] == 0)
+                contentLength--;
+            var trailingNulls = raw.Length - contentLength;
+
+            JsonObject? root;
+            try {
+                var text = Encoding.UTF8.GetString(raw, 0, contentLength).TrimStart('\uFEFF');
+                root = JsonNode.Parse(text) as JsonObject;
+            }
+            catch (JsonException) {
+                root = null;
+            }
+
+            if (root?["SaveDataItems"] is not JsonArray items) {
                 error = L10n.T(
-                    "The game's local settings no longer contain the expected display flag (key 403).\r\nThis usually means the game was updated; the tool needs an update too.",
-                    "游戏的本地设置里找不到预期的显示标志（key 403）。\r\n通常是游戏版本更新了，工具需要同步适配。");
+                    "The game's local settings format (SaveDataItems) is no longer recognized.\r\nThis usually means the game was updated; the tool needs an update too.",
+                    "游戏的本地设置格式（SaveDataItems）无法识别。\r\n通常是游戏版本更新了，工具需要同步适配。");
                 return false;
             }
 
-            var patched = pattern.Replace(text, "${1}1");
-            if (patched == text)
-                return true; // 已经是窗口化
+            JsonObject? targetItem = null;
+            foreach (var node in items) {
+                if (node is not JsonObject item)
+                    continue;
+                if (TryGetIntValue(item["key"], out var itemKey) && itemKey == LocalDataWindowedKey) {
+                    targetItem = item;
+                    break;
+                }
+            }
 
-            key.SetValue(valueName, Encoding.UTF8.GetBytes(patched), RegistryValueKind.Binary);
+            if (targetItem != null) {
+                if (TryGetIntValue(targetItem["value"], out var currentValue) && currentValue == 1)
+                    return true;
+                targetItem["value"] = 1;
+            }
+            else {
+                // SaveDataItems 可能是稀疏存储（未在游戏内手动切换过显示模式或处于默认状态时不含 key 403）：
+                // 临时追加 key 403 = 1，退出时 Restore() 会完整还原原始快照。
+                items.Add(new JsonObject
+                {
+                    ["key"] = LocalDataWindowedKey,
+                    ["value"] = 1,
+                });
+            }
+
+            var updatedJson = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            var updatedBytes = Encoding.UTF8.GetBytes(updatedJson);
+            if (trailingNulls > 0) {
+                patched = new byte[updatedBytes.Length + trailingNulls];
+                Buffer.BlockCopy(updatedBytes, 0, patched, 0, updatedBytes.Length);
+            }
+            else {
+                patched = updatedBytes;
+            }
+
+            changed = true;
             return true;
+        }
+
+        private static bool TryGetIntValue(JsonNode? node, out int value)
+        {
+            if (node is JsonValue jsonValue) {
+                if (jsonValue.TryGetValue(out value))
+                    return true;
+                if (jsonValue.TryGetValue(out long longValue) && longValue is >= int.MinValue and <= int.MaxValue) {
+                    value = (int)longValue;
+                    return true;
+                }
+            }
+            value = 0;
+            return false;
         }
 
         // ---------- 注册表辅助 ----------
