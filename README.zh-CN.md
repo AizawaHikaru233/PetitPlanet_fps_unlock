@@ -86,6 +86,9 @@ F3 0F 5E C8              divss xmm1, xmm0                 ; 1/fps 帧预算
 
 配置保存在 exe 同目录的 `PetitPlanetFPSUnlocker.json`，因此和其它解帧工具放在同一目录也不会互相覆盖。旧版的 `fps_config.json` 会在首次启动时迁移一次——仅当它记录的游戏路径属于本作。
 
+## 常见问题
+
+- **解锁后仍然锁 60 帧（开着自定义分辨率时）** —— 见 [#4](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/issues/4)：把自定义分辨率改成显示器原生尺寸（例如 3840x2160），或者关掉「自定义分辨率」/「无边框窗口化」，再重启工具和游戏。两种都无效的话，开 issue 附上 `PetitPlanetFPSUnlocker.json` 和显示器刷新率。
 ## 已知限制
 
 - **自定义分辨率只在窗口化时生效**：本作启动约 6 秒后会用「游戏内显示设置」把自己再应用一次（分辨率 + 全屏模式），

@@ -89,6 +89,9 @@ The ceiling is the current display refresh rate: vsync stays on.
 
 Settings live in `PetitPlanetFPSUnlocker.json` next to the exe, so this tool can sit in the same folder as other unlockers without overwriting their config. An existing `fps_config.json` is migrated once on first launch, but only when its game path belongs to this game.
 
+## FAQ
+
+- **Still capped at 60 fps after unlocking (custom resolution on)** — reported in [#4](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/issues/4): set the custom resolution to your display's native size (for example 3840x2160), or turn custom resolution / borderless window off, then restart the tool and the game. If neither helps, open an issue with `PetitPlanetFPSUnlocker.json` and your monitor refresh rate.
 ## Limitations
 
 - **Custom resolution works in windowed mode only**: about 6 seconds after launch the game applies its own display settings
