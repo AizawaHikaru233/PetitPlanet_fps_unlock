@@ -36,6 +36,7 @@ namespace PetitPlanetFPSUnlocker
             CBStartMinimized.DataBindings.Add("Checked", _config, "StartMinimized", true, DataSourceUpdateMode.OnPropertyChanged);
             CBAutoClose.DataBindings.Add("Checked", _config, "AutoClose", true, DataSourceUpdateMode.OnPropertyChanged);
             CBPowerSave.DataBindings.Add("Checked", _config, "UsePowerSave", true, DataSourceUpdateMode.OnPropertyChanged);
+            CBDiagnostics.DataBindings.Add("Checked", _config, "Diagnostics", true, DataSourceUpdateMode.OnPropertyChanged);
             ComboPriority.DataBindings.Add("SelectedIndex", _config, "Priority", true, DataSourceUpdateMode.OnPropertyChanged);
 
             // Launch Options
@@ -66,6 +67,11 @@ namespace PetitPlanetFPSUnlocker
 
                 CBPowerSave.Text = L10n.T("Power Saving", "省电模式");
                 ToolTipSettings.SetToolTip(CBPowerSave, L10n.T("Sets fps to 10 upon losing focus (e.g. tabbing out of game)", "游戏失去焦点（如切出窗口）时将帧率降至 10"));
+
+                CBDiagnostics.Text = L10n.T("Diagnostic log", "诊断日志");
+                ToolTipSettings.SetToolTip(CBDiagnostics, L10n.T(
+                    "Writes fps_diag.log next to the exe.\nUse it when the fps drops in some scenes:\nit records every revert and what the tool did.",
+                    "在 exe 同目录写入 fps_diag.log。\n遇到某些场景掉帧时开启，\n它会记录每次被写回的值和工具的处理。"));
 
                 LabelPriority.Text = L10n.T("Priority", "进程优先级");
                 UpdateComboItemsPreserveSelection(ComboPriority, new[]

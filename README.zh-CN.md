@@ -89,6 +89,7 @@ F3 0F 5E C8              divss xmm1, xmm0                 ; 1/fps 帧预算
 ## 常见问题
 
 - **解锁后仍然锁 60 帧（开着自定义分辨率时）** —— 见 [#4](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/issues/4)：把自定义分辨率改成显示器原生尺寸（例如 3840x2160），或者关掉「自定义分辨率」/「无边框窗口化」，再重启工具和游戏。两种都无效的话，开 issue 附上 `PetitPlanetFPSUnlocker.json` 和显示器刷新率。
+- **某些场景会掉回 60 帧** —— 如果能复现：在「设置 → 常规」勾上**诊断日志**，跑到问题出现，然后把 exe 同目录的 `fps_diag.log` 发来。它会记录每次「游戏把帧率写回」的时间点、工具何时改回、以及 1 秒内又被写回几次；读写出现 `ERROR_ACCESS_DENIED` 也会记在同一份文件里（对应 [#5](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/issues/5)）。默认关闭。
 ## 已知限制
 
 - **自定义分辨率只在窗口化时生效**：本作启动约 6 秒后会用「游戏内显示设置」把自己再应用一次（分辨率 + 全屏模式），

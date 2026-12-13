@@ -63,6 +63,12 @@ namespace PetitPlanetFPSUnlocker.Service
         private IntPtr _address = IntPtr.Zero;
         private uint _pid;
 
+        // ---------- 诊断日志状态 ----------
+        private DateTime _windowUntil = DateTime.MinValue;
+        private int _windowReverts;
+        private int _lastReadError = -1;
+        private int _lastWriteError = -1;
+
         public bool Attached => _handle != IntPtr.Zero && _address != IntPtr.Zero;
         public string LastError { get; private set; } = string.Empty;
         public int LastWritten { get; private set; } = -999;
@@ -108,6 +114,9 @@ namespace PetitPlanetFPSUnlocker.Service
 
             _address = address;
             LocatedBy = "AOB 特征码";
+
+            DiagnosticLog.Enabled = configService.Config.Diagnostics;
+            DiagnosticLog.Write($"attach pid={pid} addr=0x{address.ToInt64():X} target={configService.Config.FPSTarget} diag=v{AppInfo.CurrentVersion}");
             return true;
         }
 
@@ -118,6 +127,7 @@ namespace PetitPlanetFPSUnlocker.Service
                 return;
 
             var config = configService.Config;
+            DiagnosticLog.Enabled = config.Diagnostics;
             var target = config.FPSTarget;
             if (config.UsePowerSave) {
                 var foreground = Native.GetForegroundWindow();
@@ -127,11 +137,64 @@ namespace PetitPlanetFPSUnlocker.Service
             }
 
             target = Math.Clamp(target, 1, 1000);
-            if (target == LastWritten && ReadInt(_address) == target)
+
+            var current = ReadInt(_address, out var readError);
+            if (current == null) {
+                // 读失败（issue #5 的 ERROR_ACCESS_DENIED 就在这里体现），只在错误码变化时记一行
+                if (readError != _lastReadError) {
+                    _lastReadError = readError;
+                    DiagnosticLog.Write($"readfail err={readError}");
+                }
+            }
+            else {
+                _lastReadError = -1;
+            }
+
+            if (target == LastWritten && current == target) {
+                CloseWindowIfDue();
+                return;
+            }
+
+            // 值不等于目标：要么用户改了目标帧率，要么游戏自己写回（例如切场景/进界面）
+            if (DiagnosticLog.Enabled && current != null && current != target) {
+                if (target != LastWritten) {
+                    // 用户改了目标（或省电模式切换前后台），不是游戏写回
+                    DiagnosticLog.Write($"target {LastWritten} -> {target} (read={current})");
+                }
+                else {
+                    var note = current == -1 ? " read=-1(default)" : string.Empty;
+                    DiagnosticLog.Write($"revert read={current} target={target}{note}");
+                    if (DateTime.UtcNow < _windowUntil) {
+                        _windowReverts++;
+                    }
+                    else {
+                        _windowUntil = DateTime.UtcNow.AddSeconds(1);
+                        _windowReverts = 1;
+                    }
+                }
+            }
+
+            WriteInt(_address, target, out var writeError);
+            if (writeError != 0 && writeError != _lastWriteError) {
+                _lastWriteError = writeError;
+                DiagnosticLog.Write($"writefail err={writeError}");
+            }
+            else if (writeError == 0) {
+                _lastWriteError = 0;
+            }
+
+            LastWritten = target;
+        }
+
+        /// <summary>写回后 1 秒窗口结束，记一行汇总：这 1 秒里游戏又改回去几次</summary>
+        private void CloseWindowIfDue()
+        {
+            if (_windowUntil == DateTime.MinValue || DateTime.UtcNow < _windowUntil)
                 return;
 
-            WriteInt(_address, target);
-            LastWritten = target;
+            DiagnosticLog.Write($"window reverts={_windowReverts}");
+            _windowUntil = DateTime.MinValue;
+            _windowReverts = 0;
         }
 
         public void SetPriority(int priorityIndex)
@@ -156,6 +219,7 @@ namespace PetitPlanetFPSUnlocker.Service
 
         private void Detach()
         {
+            DiagnosticLog.Write("detach");
             if (_handle != IntPtr.Zero) {
                 Native.CloseHandle(_handle);
                 _handle = IntPtr.Zero;
@@ -255,18 +319,31 @@ namespace PetitPlanetFPSUnlocker.Service
 
         // ---------- 读写 ----------
 
-        private int? ReadInt(IntPtr address)
+        private int? ReadInt(IntPtr address) => ReadInt(address, out _);
+
+        private int? ReadInt(IntPtr address, out int error)
         {
             var buffer = new byte[4];
-            if (Native.ReadProcessMemory(_handle, address, buffer, buffer.Length, out var read) && read == buffer.Length)
+            if (Native.ReadProcessMemory(_handle, address, buffer, buffer.Length, out var read) && read == buffer.Length) {
+                error = 0;
                 return BitConverter.ToInt32(buffer, 0);
+            }
+
+            error = Marshal.GetLastWin32Error();
             return null;
         }
 
-        private void WriteInt(IntPtr address, int value)
+        private void WriteInt(IntPtr address, int value) => WriteInt(address, value, out _);
+
+        private void WriteInt(IntPtr address, int value, out int error)
         {
             var buffer = BitConverter.GetBytes(value);
-            Native.WriteProcessMemory(_handle, address, buffer, buffer.Length, out _);
+            if (Native.WriteProcessMemory(_handle, address, buffer, buffer.Length, out var written) && written == buffer.Length) {
+                error = 0;
+                return;
+            }
+
+            error = Marshal.GetLastWin32Error();
         }
 
         public void Dispose()

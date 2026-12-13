@@ -92,6 +92,7 @@ Settings live in `PetitPlanetFPSUnlocker.json` next to the exe, so this tool can
 ## FAQ
 
 - **Still capped at 60 fps after unlocking (custom resolution on)** — reported in [#4](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/issues/4): set the custom resolution to your display's native size (for example 3840x2160), or turn custom resolution / borderless window off, then restart the tool and the game. If neither helps, open an issue with `PetitPlanetFPSUnlocker.json` and your monitor refresh rate.
+- **Some scenes drop back to 60 fps** — if you can reproduce it, tick **Diagnostic log** in Settings → General, play until it happens, then send `fps_diag.log` (next to the exe). It records every time the game writes the frame cap back, when the tool restored it, and how many times it was reverted within a second; the same file also records `ERROR_ACCESS_DENIED` read/write failures (see [#5](https://github.com/AizawaHikaru233/PetitPlanet_fps_unlock/issues/5)). Off by default.
 ## Limitations
 
 - **Custom resolution works in windowed mode only**: about 6 seconds after launch the game applies its own display settings

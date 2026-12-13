@@ -28,6 +28,9 @@ namespace PetitPlanetFPSUnlocker.Model
         public string AdditionalCommandLine { get; set; } = "";
         public string Language { get; set; } = "auto";
 
+        /// <summary>诊断日志：把内存读写事件写进 fps_diag.log（默认关闭）</summary>
+        public bool Diagnostics { get; set; }
+
         /// <summary>上次提示过的版本 tag（同一版本 7 天内不再打扰）</summary>
         public string LastNotifiedVersion { get; set; } = "";
         public long LastNotifyUnixSeconds { get; set; }

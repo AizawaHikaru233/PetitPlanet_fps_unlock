@@ -33,6 +33,7 @@ namespace PetitPlanetFPSUnlocker
             ComboPriority = new ComboBox();
             LabelPriority = new Label();
             CBPowerSave = new CheckBox();
+            CBDiagnostics = new CheckBox();
             CBAutoClose = new CheckBox();
             CBStartMinimized = new CheckBox();
             TabLaunchOptions = new TabPage();
@@ -83,6 +84,7 @@ namespace PetitPlanetFPSUnlocker
             TabGeneral.Controls.Add(ComboPriority);
             TabGeneral.Controls.Add(LabelPriority);
             TabGeneral.Controls.Add(CBPowerSave);
+            TabGeneral.Controls.Add(CBDiagnostics);
             TabGeneral.Controls.Add(CBAutoClose);
             TabGeneral.Controls.Add(CBStartMinimized);
             TabGeneral.Location = new Point(4, 24);
@@ -154,6 +156,15 @@ namespace PetitPlanetFPSUnlocker
             ToolTipSettings.SetToolTip(CBAutoClose, "Unlocker will exit upon game closing");
             CBAutoClose.UseVisualStyleBackColor = true;
             // 
+            // CBDiagnostics
+            // 
+            CBDiagnostics.AutoSize = true;
+            CBDiagnostics.Location = new Point(6, 81);
+            CBDiagnostics.Name = "CBDiagnostics";
+            CBDiagnostics.Size = new Size(120, 19);
+            CBDiagnostics.TabIndex = 4;
+            CBDiagnostics.Text = "Diagnostic log";
+            CBDiagnostics.UseVisualStyleBackColor = true;            // 
             // CBStartMinimized
             // 
             CBStartMinimized.AutoSize = true;
@@ -340,6 +351,7 @@ namespace PetitPlanetFPSUnlocker
         private ComboBox ComboLanguage;
         private Label LabelLanguage;
         private CheckBox CBPowerSave;
+        private CheckBox CBDiagnostics;
         private CheckBox CBAutoClose;
         private CheckBox CBStartMinimized;
         private NumericUpDown InputResY;
